@@ -23,7 +23,6 @@ input_boolean:
   washing_machine_needs_attention:
     name: Washing Machine - Needs Attention
     icon: mdi:washing-machine
-    restore_state: true
 
 input_button:
   washing_machine_taken_care_of:
@@ -32,6 +31,13 @@ input_button:
   washing_machine_snooze:
     name: Washing Machine - Snooze
     icon: mdi:alarm-plus
+
+input_datetime:
+  washing_machine_finished_at:
+    name: Washing Machine - Finished At
+    icon: mdi:washing-machine
+    has_date: true
+    has_time: true
 
 input_select:
   washing_machine_state_machine:

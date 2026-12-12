@@ -23,7 +23,6 @@ input_boolean:
   dishwasher_needs_attention:
     name: Dishwasher - Needs Attention
     icon: mdi:dishwasher
-    restore_state: true
 
 input_button:
   dishwasher_taken_care_of:
@@ -32,6 +31,13 @@ input_button:
   dishwasher_snooze:
     name: Dishwasher - Snooze
     icon: mdi:alarm-plus
+
+input_datetime:
+  dishwasher_finished_at:
+    name: Dishwasher - Finished At
+    icon: mdi:dishwasher
+    has_date: true
+    has_time: true
 
 input_select:
   dishwasher_state_machine:

@@ -1,0 +1,73 @@
+# Appliance reminder - status card
+# Dashboard -> Edit -> + Add card -> Manual, paste this.
+# Only core cards, no HACS needed. It finds every appliance that has a
+# <your_appliance_name>_needs_attention helper, so new appliances show up by themselves.
+# If the appliance has a <your_appliance_name>_finished_at helper, its finish time is used.
+#
+# Shows:   🟢 All taken care of   /   🔴 Please take care of
+#          🔴 Washing Machine - finished at 14:32 (1 h 05 min)
+#          🔄 Dryer - running
+#
+# Tip: put this card on its own dashboard and enter that dashboard's path (e.g.
+# /dashboard-laundry/0) as "Open dashboard when the notification is tapped" in the blueprint.
+type: markdown
+content: |-
+  {% set ns = namespace(open=[], lines=[]) %}
+  {% for f in states.input_boolean if f.entity_id.endswith('_needs_attention') %}
+  {% set p = f.entity_id.split('.')[1][:-16] %}
+  {% set name = f.name.split(' - ')[0] %}
+  {% set sm = states('input_select.' ~ p ~ '_state_machine') %}
+  {% if f.state == 'on' %}
+  {% set ts = state_attr('input_datetime.' ~ p ~ '_finished_at', 'timestamp') %}
+  {% set start = ts if ts is number else as_timestamp(f.last_changed) %}
+  {% set m = ((as_timestamp(now()) - start) // 60) | int %}
+  {% set wait = (m ~ ' min') if m < 60 else (m // 60) ~ ' h ' ~ ('%02d' | format(m % 60)) ~ ' min' %}
+  {% set ns.open = ns.open + [name] %}
+  {% set line = '🔴 **' ~ name ~ '** - finished at ' ~ (start | timestamp_custom('%H:%M')) ~ ' (' ~ wait ~ ')' %}
+  {% elif sm == 'job_ongoing' %}{% set line = '🔄 **' ~ name ~ '** - running' %}
+  {% elif sm == 'paused' %}{% set line = '⏸️ **' ~ name ~ '** - paused' %}
+  {% elif sm == 'detached_overload' %}{% set line = '⚠️ **' ~ name ~ '** - overload' %}
+  {% elif sm == 'unplugged' %}{% set line = '🔌 **' ~ name ~ '** - off' %}
+  {% else %}{% set line = '⚪ **' ~ name ~ '** - idle' %}
+  {% endif %}
+  {% set ns.lines = ns.lines + [line] %}
+  {% endfor %}
+  {% if ns.open | length == 0 %}
+  # 🟢 All taken care of
+  {% else %}
+  # 🔴 Please take care of
+  {% endif %}
+  {% for l in ns.lines %}
+  {{ l }}
+  {% endfor %}
+
+# Optional: the two buttons for one appliance, shown only while it needs attention.
+# (perform-action needs Home Assistant 2024.8 or newer.)
+# Add one per appliance (Manual card), replacing <your_appliance_name>.
+#
+# type: conditional
+# conditions:
+#   - condition: state
+#     entity: input_boolean.<your_appliance_name>_needs_attention
+#     state: "on"
+# card:
+#   type: horizontal-stack
+#   cards:
+#     - type: button
+#       entity: input_button.<your_appliance_name>_taken_care_of
+#       name: ✅ Taken care of
+#       icon: mdi:check-circle
+#       tap_action:
+#         action: perform-action
+#         perform_action: input_button.press
+#         target:
+#           entity_id: input_button.<your_appliance_name>_taken_care_of
+#     - type: button
+#       entity: input_button.<your_appliance_name>_snooze
+#       name: ⏰ Snooze
+#       icon: mdi:alarm-snooze
+#       tap_action:
+#         action: perform-action
+#         perform_action: input_button.press
+#         target:
+#           entity_id: input_button.<your_appliance_name>_snooze

@@ -23,7 +23,6 @@ input_boolean:
   dryer_needs_attention:
     name: Dryer - Needs Attention
     icon: mdi:tumble-dryer
-    restore_state: true
 
 input_button:
   dryer_taken_care_of:
@@ -32,6 +31,13 @@ input_button:
   dryer_snooze:
     name: Dryer - Snooze
     icon: mdi:alarm-plus
+
+input_datetime:
+  dryer_finished_at:
+    name: Dryer - Finished At
+    icon: mdi:tumble-dryer
+    has_date: true
+    has_time: true
 
 input_select:
   dryer_state_machine:

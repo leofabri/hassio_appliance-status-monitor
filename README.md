@@ -237,17 +237,18 @@ ___
 
 Tired of checking your phone to see if the washing machine is done? The **Appliance reminder** is a companion blueprint that sends you a notification when your appliance finishes a job cycle - and keeps re-notifying you until you take care of it.
 
-*   📲 **You get a notification** with two buttons: **Taken care of** (dismisses the reminder) and **Snooze** (postpones the next reminder). The buttons also appear on your dashboard.
+*   📲 **You get a notification** like *🧺 Washing Machine finished (14:32)* with two buttons: **✅ Taken care of** (dismisses the reminder) and **⏰ Snooze** (postpones the next reminder). The buttons also appear on your dashboard, and tapping the notification can open it.
+*   ⚠️ **It escalates** - after a configurable time (default 3 h) the reminders get a ⚠️ title, high importance and their own Android channel.
 *   🔁 **It keeps nagging** - by default every 60 minutes (configurable) - until you press a button.
-*   🧹 **No stale nag** - if a new job cycle begins, the reminder is cleared automatically (you must have emptied the machine, right?).
-*   🔄 **Reboot safe** - if Home Assistant reboots while a reminder is pending, the re-notification loop picks up where it left off.
+*   🧹 **No stale nag** - if a new job cycle begins, the reminder is cleared automatically (you must have emptied the machine, right?). Short runs after the end, like a dryer's anti-crease tumbling, don't count (configurable, default 10 min).
+*   🔄 **Reboot safe** - if Home Assistant reboots while a reminder is pending, the re-notification loop picks up where it left off. With the optional finish time helper, the reminders also keep showing the right finish time.
 *   🏠 **Multi-appliance & multi-phone friendly** - one instance per appliance, and a notify group as target to reach all your devices.
 
 > The buttons work with the official [Home Assistant mobile apps](https://companion.home-assistant.io/docs/notifications/actionable-notifications) (Android & iOS).
 
 ## Setting up the reminders
 
-### 1. Create the 4 extra helpers
+### 1. Create the extra helpers
 
 If you are using one of my [presets](home%20assistant/packages/), they already include these helpers - just reload Home Assistant.
 
@@ -258,7 +259,6 @@ input_boolean:
   <your_appliance_name>_needs_attention:
     name: <Your Appliance Name> - Needs Attention
     icon: mdi:<your_appliance_icon>
-    restore_state: true
 
 timer:
   <your_appliance_name>_reminder_timer:
@@ -274,6 +274,13 @@ input_button:
   <your_appliance_name>_snooze:
     name: <Your Appliance Name> - Snooze
     icon: mdi:alarm-plus
+
+input_datetime:
+  <your_appliance_name>_finished_at: # <- Optional, keeps the finish time correct across restarts
+    name: <Your Appliance Name> - Finished At
+    icon: mdi:<your_appliance_icon>
+    has_date: true
+    has_time: true
 ```
 
 ### 2. Import the second blueprint
@@ -282,10 +289,17 @@ input_button:
 2. Create a **New Automation** from that blueprint - a *second* automation, alongside your "Monitor the state of an appliance" one.
 3. Configure it:
     * **State Machine**: the same entity your first automation uses.
-    * **Needs Attention flag**, **Reminder timer**, **Taken care of** and **Snooze** buttons: the new helpers you just created.
+    * **Needs Attention flag**, **Reminder timer**, **Taken care of** and **Snooze** buttons and (optional, recommended) **Finish time helper**: the new helpers you just created.
     * **Notify target**: the name of your mobile_app device (e.g. `mobile_app_my_phone`) or of a [notify group](https://www.home-assistant.io/integrations/group/#notify-groups) to reach several devices - without the `notify.` prefix.
     * **Re-nag interval** and **Snooze duration**: minutes (defaults: 60 and 180).
+    * **New job clears the reminder after** (optional): how long a new job must run before it clears a pending reminder (default 10 min).
+    * **Appliance icon**, **Title emoji**, **Open dashboard when the notification is tapped**, **Time-sensitive**, **Android notification channel** and **Escalate after** (optional): the look and urgency of the notifications.
+    * **Titles, messages and button labels** (optional): your own texts, e.g. in your language. Placeholders: `{name}`, `{time}` (finish time), `{waiting}` (how long it has been waiting), `{snooze}` (snooze minutes).
 4. Reload Home Assistant.
+
+### 3. Status card (optional)
+
+Add the [status card](home%20assistant/dashboards/appliance-reminder-card.yaml) to a dashboard (**+ Add card → Manual**). It only uses core cards and lists all your appliances: 🟢 *All taken care of*, or 🔴 with the appliances waiting and since when.
 
 That's it! When the appliance reaches the **job_completed** state, you'll be notified - and re-notified - until you press **Taken care of** or **Snooze** (from the phone or from the dashboard).
 

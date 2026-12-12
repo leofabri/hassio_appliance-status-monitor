@@ -12,11 +12,15 @@ blueprint:
     The reminder survives Home Assistant reboots: if the appliance finished while HA was down,
     the re-notification loop picks up where it left off.
 
+    The notifications show the finish time and how long the appliance has been waiting, carry
+    the appliance icon, open your dashboard when tapped and escalate (⚠️, high importance) when
+    the appliance has been waiting too long. All texts can be changed (e.g. translated).
+
     **Setup**
 
-    1. Add four extra helpers to your appliance's package (a `needs_attention` input_boolean, a
-       `reminder_timer` timer, and `taken_care_of` / `snooze` buttons) - the presets in this repo
-       already include them.
+    1. Add the extra helpers to your appliance's package (a `needs_attention` input_boolean, a
+       `reminder_timer` timer, `taken_care_of` / `snooze` buttons and, optionally, a `finished_at`
+       input_datetime) - the presets in this repo already include them.
     2. Import this blueprint and create a **second** automation for your appliance.
     3. Point it at the same State Machine entity your
        "Monitor the state of an appliance" automation uses.
@@ -26,6 +30,9 @@ blueprint:
 
     <strong>First setup?</strong> <i>[Follow the instructions](https://github.com/leofabri/hassio_appliance-status-monitor)</i>
   domain: automation
+  source_url: https://github.com/leofabri/hassio_appliance-status-monitor/blob/main/appliance-reminder.yaml
+  homeassistant:
+    min_version: 2022.5.0
   input:
     appliance_name:
       name: Appliance name
@@ -87,6 +94,18 @@ blueprint:
       selector:
         entity:
           domain: input_button
+    finished_at:
+      name: Finish time helper
+      description: >-
+        (OPTIONAL, recommended)
+
+        The <your_appliance_name>_finished_at input_datetime (date and time) from your package.
+        It stores when the job finished, so the time shown in the reminders stays correct across
+        Home Assistant restarts. Without it, a pending reminder shows the restart time instead.
+      default: ""
+      selector:
+        entity:
+          domain: input_datetime
     notify_target:
       name: Notify target
       description: >-
@@ -107,7 +126,7 @@ blueprint:
       default: 60
       selector:
         number:
-          min: 1
+          min: 5
           max: 1440
           step: 5
           unit_of_measurement: min
@@ -126,16 +145,226 @@ blueprint:
           step: 5
           unit_of_measurement: min
           mode: slider
+    new_job_min_duration:
+      name: New job clears the reminder after
+      description: >-
+        (OPTIONAL)
+
+        A new job cycle clears a pending reminder only after it has been running for this many
+        minutes. Short runs after the end - e.g. a dryer's anti-crease tumbling or a dishwasher's
+        drying fan - then don't reset the reminder. Finishing again while a reminder is pending
+        keeps the original finish time and sends no new notification. 0 = clear immediately.
+      default: 10
+      selector:
+        number:
+          min: 0
+          max: 120
+          step: 1
+          unit_of_measurement: min
+          mode: slider
+    appliance_icon:
+      name: Appliance icon
+      description: >-
+        (OPTIONAL)
+
+        Icon shown in the Android notification (status bar).
+      default: mdi:washing-machine
+      selector:
+        icon:
+    title_emoji:
+      name: Title emoji
+      description: >-
+        (OPTIONAL)
+
+        Emoji put in front of the notification titles. Leave empty for none.
+      default: "🧺"
+      selector:
+        text:
+    dashboard_path:
+      name: Open dashboard when the notification is tapped
+      description: >-
+        (OPTIONAL)
+
+        Dashboard path to open when the notification itself is tapped, e.g. /lovelace/laundry.
+        Copy it from your browser's address bar. Leave empty to open the app's default screen.
+      default: ""
+      selector:
+        text:
+    time_sensitive:
+      name: Time-sensitive notifications
+      description: >-
+        (OPTIONAL)
+
+        Deliver the notifications right away (Android: high priority, iOS: time-sensitive,
+        breaks through Focus modes).
+      default: true
+      selector:
+        boolean:
+    notification_channel:
+      name: Android notification channel
+      description: >-
+        (OPTIONAL)
+
+        Android channel of the reminders. In the Android settings you can give each channel its
+        own sound. Escalated reminders use this name plus " (urgent)".
+      default: "Appliance reminders"
+      selector:
+        text:
+    escalate_after:
+      name: Escalate after
+      description: >-
+        (OPTIONAL)
+
+        After how many minutes of waiting the reminders escalate: "⚠️" title, high importance and
+        the urgent channel. 0 = never.
+      default: 180
+      selector:
+        number:
+          min: 0
+          max: 1440
+          step: 15
+          unit_of_measurement: min
+          mode: slider
+    notification_title:
+      name: Notification title
+      description: >-
+        (OPTIONAL)
+
+        Title of the first notification. Placeholders: {name} (appliance name), {time} (finish
+        time), {waiting} (how long it has been waiting), {snooze} (snooze minutes).
+      default: "{name} finished ({time})"
+      selector:
+        text:
+    notification_message:
+      name: Notification message
+      description: >-
+        (OPTIONAL)
+
+        Text of the first notification. Same placeholders as the title.
+      default: "Please take care of the {name}."
+      selector:
+        text:
+    reminder_title:
+      name: Reminder title
+      description: >-
+        (OPTIONAL)
+
+        Title of the repeated reminders. Same placeholders as above.
+      default: "Reminder: {name} ({time})"
+      selector:
+        text:
+    reminder_message:
+      name: Reminder message
+      description: >-
+        (OPTIONAL)
+
+        Text of the repeated reminders. Same placeholders as above.
+      default: "Finished at {time} and waiting for {waiting}. Please take care of it."
+      selector:
+        text:
+    escalation_title:
+      name: Escalation title
+      description: >-
+        (OPTIONAL)
+
+        Title of the escalated reminders. Same placeholders as above.
+      default: "⚠️ {name} still waiting ({time})"
+      selector:
+        text:
+    taken_care_of_label:
+      name: "\"Taken care of\" button label"
+      description: >-
+        (OPTIONAL)
+
+        Label of the "Taken care of" action button in the notification.
+      default: "✅ Taken care of"
+      selector:
+        text:
+    snooze_label:
+      name: "\"Snooze\" button label"
+      description: >-
+        (OPTIONAL)
+
+        Label of the "Snooze" action button. Placeholder: {snooze} (snooze minutes).
+      default: "⏰ Snooze {snooze} min"
+      selector:
+        text:
 variables:
   appliance_name: !input "appliance_name"
   needs_attention: !input "needs_attention"
+  reminder_timer: !input "reminder_timer"
+  finished_at: !input "finished_at"
   notify_target: !input "notify_target"
   renag_interval: !input "renag_interval"
   snooze_duration: !input "snooze_duration"
+  appliance_icon: !input "appliance_icon"
+  title_emoji: !input "title_emoji"
+  dashboard_path: !input "dashboard_path"
+  time_sensitive: !input "time_sensitive"
+  notification_channel: !input "notification_channel"
+  escalate_after: !input "escalate_after"
+  t_title: !input "notification_title"
+  t_message: !input "notification_message"
+  t_reminder_title: !input "reminder_title"
+  t_reminder_message: !input "reminder_message"
+  t_escalation_title: !input "escalation_title"
+  t_taken_care_of: !input "taken_care_of_label"
+  t_snooze: !input "snooze_label"
   oid: "{{ needs_attention.split('.')[1] }}"
   tag: "appliance_reminder_{{ oid }}"
   action_taken_care_of: "APPLIANCE_TAKEN_CARE_OF_{{ oid }}"
   action_snooze: "APPLIANCE_SNOOZE_{{ oid }}"
+  # timer.start accepts a number of seconds
+  renag_seconds: "{{ (renag_interval | int) * 60 }}"
+  snooze_seconds: "{{ (snooze_duration | int) * 60 }}"
+  # Finish time: the finish time helper if there is one (survives restarts), otherwise the last
+  # change of the flag (it turns on when the job completes, but a restart resets it)
+  finished_ts: >-
+    {% set helper_ts = state_attr(finished_at, 'timestamp') if finished_at else none %}
+    {% if not is_state(needs_attention, 'on') %}{{ as_timestamp(now()) }}
+    {% elif helper_ts is number %}{{ helper_ts }}
+    {% else %}{{ as_timestamp(states[needs_attention].last_changed) }}{% endif %}
+  waiting_min: "{{ ((as_timestamp(now()) - finished_ts) / 60) | int(0) }}"
+  placeholders:
+    "{name}": "{{ appliance_name }}"
+    "{time}": "{{ finished_ts | timestamp_custom('%H:%M') }}"
+    "{waiting}": >-
+      {{ (waiting_min ~ ' min') if waiting_min < 60
+         else (waiting_min // 60) ~ ' h ' ~ ('%02d' | format(waiting_min % 60)) ~ ' min' }}
+    "{snooze}": "{{ snooze_duration | int }}"
+  texts: >-
+    {% set ns = namespace(out={}) %}
+    {% set src = {'title': t_title, 'message': t_message, 'reminder_title': t_reminder_title,
+                  'reminder_message': t_reminder_message, 'escalation_title': t_escalation_title,
+                  'taken_care_of': t_taken_care_of, 'snooze': t_snooze} %}
+    {% for key, text in src.items() %}
+      {% set ns2 = namespace(t=text | string) %}
+      {% for ph, val in placeholders.items() %}
+        {% set ns2.t = ns2.t.replace(ph, val | string) %}
+      {% endfor %}
+      {% set ns.out = dict(ns.out, **{key: ns2.t}) %}
+    {% endfor %}
+    {{ ns.out }}
+  escalated: "{{ (escalate_after | int) > 0 and waiting_min >= (escalate_after | int) }}"
+  # Notification payload shared by all notifications (Android + iOS keys)
+  notification_data: >-
+    {% set d = {'tag': tag,
+                'channel': notification_channel ~ (' (urgent)' if escalated else ''),
+                'actions': [{'action': action_taken_care_of, 'title': texts.taken_care_of},
+                            {'action': action_snooze, 'title': texts.snooze}]} %}
+    {% if appliance_icon %}
+      {% set d = dict(d, notification_icon=appliance_icon) %}
+    {% endif %}
+    {% if dashboard_path | trim != '' %}
+      {% set d = dict(d, clickAction=dashboard_path, url=dashboard_path) %}
+    {% endif %}
+    {% if time_sensitive or escalated %}
+      {% set d = dict(d, priority='high', ttl=0, push={'interruption-level': 'time-sensitive'}) %}
+    {% endif %}
+    {% if escalated %}
+      {% set d = dict(d, importance='high') %}
+    {% endif %}
+    {{ d }}
 trigger:
   - platform: state
     entity_id: !input "appliance_state_machine"
@@ -145,6 +374,8 @@ trigger:
   - platform: state
     entity_id: !input "appliance_state_machine"
     to: job_ongoing
+    for:
+      minutes: !input "new_job_min_duration"
     id: new_job_event
   - platform: event
     event_type: timer.finished
@@ -154,13 +385,22 @@ trigger:
   - platform: event
     event_type: mobile_app_notification_action
     id: notification_action_event
+  # An input_button's state is the timestamp of its last press, so any real state change is a press.
   - platform: state
     entity_id: !input "taken_care_of_button"
-    to: "on"
+    not_from:
+      - unavailable
+    not_to:
+      - unavailable
+      - unknown
     id: taken_care_of_pressed
   - platform: state
     entity_id: !input "snooze_button"
-    to: "on"
+    not_from:
+      - unavailable
+    not_to:
+      - unavailable
+      - unknown
     id: snooze_pressed
   - platform: homeassistant
     event: start
@@ -194,85 +434,79 @@ condition:
               {{ trigger.event.data.action in [action_taken_care_of, action_snooze] }}
 action:
   - choose:
+      # The appliance just finished: raise the flag, notify and start the re-nag loop
+      # (not if a reminder is already pending, e.g. after an anti-crease run)
       - conditions:
           - condition: trigger
             id: job_completed_event
+          - condition: state
+            entity_id: !input "needs_attention"
+            state: "off"
         sequence:
           - service: input_boolean.turn_on
             target:
               entity_id: !input "needs_attention"
+          - if:
+              - condition: template
+                value_template: "{{ finished_at | length > 0 }}"
+            then:
+              - service: input_datetime.set_datetime
+                target:
+                  entity_id: "{{ finished_at }}"
+                data:
+                  timestamp: "{{ as_timestamp(now()) | int }}"
           - service: "notify.{{ notify_target }}"
             data:
-              title: "{{ appliance_name }} finished"
-              message: "Please take care of the {{ appliance_name | lower }}."
-              data:
-                tag: "{{ tag }}"
-                actions:
-                  - action: "{{ action_taken_care_of }}"
-                    title: "Taken care of"
-                  - action: "{{ action_snooze }}"
-                    title: "Snooze {{ snooze_duration }} min"
-          - service: timer.cancel
-            target:
-              entity_id: !input "reminder_timer"
-          - service: timer.change_duration
-            target:
-              entity_id: !input "reminder_timer"
-            data:
-              hours: "{{ (renag_interval // 60) | int }}"
-              minutes: "{{ (renag_interval % 60) | int }}"
+              title: "{{ ((title_emoji | trim) ~ ' ' ~ texts.title) | trim }}"
+              message: "{{ texts.message }}"
+              data: "{{ notification_data }}"
           - service: timer.start
             target:
               entity_id: !input "reminder_timer"
-      - conditions:
-          - condition: trigger
-            id: reminder_timer_finished
-        sequence:
-          - service: "notify.{{ notify_target }}"
             data:
-              title: "Reminder: {{ appliance_name }} finished"
-              message: "Please take care of the {{ appliance_name | lower }}."
-              data:
-                tag: "{{ tag }}"
-                actions:
-                  - action: "{{ action_taken_care_of }}"
-                    title: "Taken care of"
-                  - action: "{{ action_snooze }}"
-                    title: "Snooze {{ snooze_duration }} min"
-          - service: timer.change_duration
-            target:
-              entity_id: !input "reminder_timer"
-            data:
-              hours: "{{ (renag_interval // 60) | int }}"
-              minutes: "{{ (renag_interval % 60) | int }}"
-          - service: timer.start
-            target:
-              entity_id: !input "reminder_timer"
+              duration: "{{ renag_seconds }}"
+      # Re-nag: the timer ran out, or it ran out while Home Assistant was down
       - conditions:
-          - condition: and
+          - condition: or
             conditions:
               - condition: trigger
-                id: new_job_event
-              - condition: state
-                entity_id: !input "needs_attention"
-                state: "on"
+                id: reminder_timer_finished
+              - condition: and
+                conditions:
+                  - condition: trigger
+                    id: home_assistant_started_event
+                  - condition: state
+                    entity_id: !input "needs_attention"
+                    state: "on"
+                  - condition: state
+                    entity_id: !input "reminder_timer"
+                    state: idle
         sequence:
-          - service: input_boolean.turn_off
-            target:
-              entity_id: !input "needs_attention"
-          - service: timer.cancel
-            target:
-              entity_id: !input "reminder_timer"
           - service: "notify.{{ notify_target }}"
             data:
-              message: clear_notification
-              data:
-                tag: "{{ tag }}"
+              title: >-
+                {{ texts.escalation_title if escalated
+                   else ((title_emoji | trim) ~ ' ' ~ texts.reminder_title) | trim }}
+              message: "{{ texts.reminder_message }}"
+              data: "{{ notification_data }}"
+          - service: timer.start
+            target:
+              entity_id: !input "reminder_timer"
+            data:
+              duration: "{{ renag_seconds }}"
+      # Done: "Taken care of" pressed, or a new job cycle began
       - conditions:
           - condition: or
             conditions:
               - condition: trigger
                 id: taken_care_of_pressed
+              - condition: and
+                conditions:
+                  - condition: trigger
+                    id: new_job_event
+                  - condition: state
+                    entity_id: !input "needs_attention"
+                    state: "on"
               - condition: and
                 conditions:
                   - condition: trigger
@@ -291,60 +525,31 @@ action:
               message: clear_notification
               data:
                 tag: "{{ tag }}"
+      # Snooze: hide the notification and postpone the next reminder
       - conditions:
-          - condition: and
+          - condition: or
             conditions:
-              - condition: or
+              - condition: trigger
+                id: snooze_pressed
+              - condition: and
                 conditions:
                   - condition: trigger
-                    id: snooze_pressed
-                  - condition: and
-                    conditions:
-                      - condition: trigger
-                        id: notification_action_event
-                      - condition: template
-                        value_template: "{{ trigger.event.data.action == action_snooze }}"
-              - condition: state
-                entity_id: !input "needs_attention"
-                state: "on"
+                    id: notification_action_event
+                  - condition: template
+                    value_template: "{{ trigger.event.data.action == action_snooze }}"
+          - condition: state
+            entity_id: !input "needs_attention"
+            state: "on"
         sequence:
           - service: "notify.{{ notify_target }}"
             data:
               message: clear_notification
               data:
                 tag: "{{ tag }}"
-          - service: timer.cancel
-            target:
-              entity_id: !input "reminder_timer"
-          - service: timer.change_duration
-            target:
-              entity_id: !input "reminder_timer"
-            data:
-              hours: "{{ (snooze_duration // 60) | int }}"
-              minutes: "{{ (snooze_duration % 60) | int }}"
           - service: timer.start
             target:
               entity_id: !input "reminder_timer"
-      - conditions:
-          - condition: and
-            conditions:
-              - condition: trigger
-                id: home_assistant_started_event
-              - condition: state
-                entity_id: !input "needs_attention"
-                state: "on"
-              - condition: state
-                entity_id: !input "reminder_timer"
-                state: idle
-        sequence:
-          - service: timer.change_duration
-            target:
-              entity_id: !input "reminder_timer"
             data:
-              hours: "{{ (renag_interval // 60) | int }}"
-              minutes: "{{ (renag_interval % 60) | int }}"
-          - service: timer.start
-            target:
-              entity_id: !input "reminder_timer"
+              duration: "{{ snooze_seconds }}"
 mode: queued
 max_exceeded: silent

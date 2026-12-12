@@ -23,7 +23,6 @@ input_boolean:
   <your_appliance_name>_needs_attention:
     name: <Your Appliance Name> - Needs Attention
     icon: mdi:<your_appliance_icon>
-    restore_state: true
 
 input_button:
   <your_appliance_name>_taken_care_of:
@@ -32,6 +31,13 @@ input_button:
   <your_appliance_name>_snooze:
     name: <Your Appliance Name> - Snooze
     icon: mdi:alarm-plus
+
+input_datetime:
+  <your_appliance_name>_finished_at:
+    name: <Your Appliance Name> - Finished At
+    icon: mdi:<your_appliance_icon>
+    has_date: true
+    has_time: true
 
 input_select:
   <your_appliance_name>_state_machine:
